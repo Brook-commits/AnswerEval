@@ -9,7 +9,7 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(_ => new HttpClient());
-builder.Services.AddScoped<ClaudeEvaluator>();
+builder.Services.AddScoped<GeminiEvaluator>();
 builder.Services.AddScoped<AppState>();
 
 await builder.Build().RunAsync();

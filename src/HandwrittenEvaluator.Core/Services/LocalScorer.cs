@@ -112,7 +112,7 @@ public static class LocalScorer
 
         if (answerTokens.Count < 5) score *= 0.5;
 
-        result.MarksAwarded = ClaudeResponseParser.RoundToHalf(Math.Clamp(score, 0, 1) * spec.MaxMarks);
+        result.MarksAwarded = EvaluationResponseParser.RoundToHalf(Math.Clamp(score, 0, 1) * spec.MaxMarks);
         result.Confidence = Math.Round(Math.Clamp(0.35 + Math.Min(answerTokens.Count, 60) / 200.0, 0, 0.65), 2);
 
         result.Strengths = result.KeyPoints.Where(k => k.Status == "covered").Select(k => k.Point).ToList();

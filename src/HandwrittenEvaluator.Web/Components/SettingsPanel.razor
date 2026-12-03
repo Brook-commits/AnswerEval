@@ -2,19 +2,18 @@
 @inject IJSRuntime JS
 
 <details class="card" open>
-    <summary>⚙️ Claude settings <small>(needed for handwriting recognition)</small></summary>
+    <summary>⚙️ Gemini settings <small>(needed for handwriting recognition)</small></summary>
 
     <div class="row">
-        <label class="grow">Anthropic API key
-            <input type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."
+        <label class="grow">Gemini API key
+            <input type="password" autocomplete="off" spellcheck="false" placeholder="Google AI Studio API key"
                    @bind="State.Settings.ApiKey" @bind:event="oninput" @bind:after="Persist" />
         </label>
         <label>Model
             <input list="models" @bind="State.Settings.Model" @bind:after="Persist" />
             <datalist id="models">
-                <option value="claude-sonnet-5-5"></option>
-                <option value="claude-opus-5-5"></option>
-                <option value="claude-haiku-5-5"></option>
+                <option value="gemini-2.5-flash"></option>
+                <option value="gemini-2.5-pro"></option>
             </datalist>
         </label>
     </div>
@@ -25,15 +24,17 @@
     </label>
 
     <p class="hint">
-        🔒 Your key is sent only to <code>api.anthropic.com</code> from your browser; there is no server.
+        🔒 Your key and answer data are sent directly from your browser to Google's Gemini API; there is no server.
         Use a key with a spend limit, and avoid "remember" on shared computers.
         Without a key you can still grade typed transcripts using the offline scorer.
     </p>
 </details>
 
 @code {
-    private const string KeyName = "answereval.apiKey";
-    private const string ModelName = "answereval.model";
+    private const string KeyName = "answereval.gemini.apiKey";
+    private const string ModelName = "answereval.gemini.model";
+    private const string LegacyKeyName = "answereval.apiKey";
+    private const string LegacyModelName = "answereval.model";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -41,6 +42,8 @@
         State.SettingsLoaded = true;
         try
         {
+            await JS.InvokeVoidAsync("appInterop.storageRemove", LegacyKeyName);
+            await JS.InvokeVoidAsync("appInterop.storageRemove", LegacyModelName);
             var key = await JS.InvokeAsync<string?>("appInterop.storageGet", KeyName);
             var model = await JS.InvokeAsync<string?>("appInterop.storageGet", ModelName);
             if (!string.IsNullOrEmpty(model)) State.Settings.Model = model;
@@ -68,6 +71,8 @@
                 await JS.InvokeVoidAsync("appInterop.storageRemove", KeyName);
                 await JS.InvokeVoidAsync("appInterop.storageRemove", ModelName);
             }
+            await JS.InvokeVoidAsync("appInterop.storageRemove", LegacyKeyName);
+            await JS.InvokeVoidAsync("appInterop.storageRemove", LegacyModelName);
         }
         catch (JSException) { }
     }

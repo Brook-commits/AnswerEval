@@ -8,7 +8,7 @@ Built entirely in **C# / .NET 10 with Blazor WebAssembly**, so it runs as a stat
 
 | | |
 |---|---|
-| 📷 **Handwriting to text** | Claude vision transcribes the pages (multi-page supported). Unreadable words are marked `[illegible]`, never guessed. |
+| 📷 **Handwriting to text** | Gemini vision transcribes the pages (multi-page supported). Unreadable words are marked `[illegible]`, never guessed. |
 | 📋 **Rubric-based marking** | Question, max marks, model answer, key points, strictness (lenient / balanced / strict). |
 | 🎯 **Explainable scores** | Each key point is marked covered / partial / missing with the evidence quoted from the answer. |
 | 🧑‍🏫 **Human in the loop** | Confidence score, "needs review" flag, editable transcript with re-grade, and a teacher mark override. |
@@ -20,7 +20,7 @@ Built entirely in **C# / .NET 10 with Blazor WebAssembly**, so it runs as a stat
 ## Project layout
 
 ```
-src/HandwrittenEvaluator.Core   Models + services (prompt, Claude client, parser, offline scorer, CSV). No UI deps.
+src/HandwrittenEvaluator.Core   Models + services (prompt, Gemini client, parser, offline scorer, CSV). No UI deps.
 src/HandwrittenEvaluator.Web    Blazor WebAssembly UI (pages, components, wwwroot)
 tests/HandwrittenEvaluator.Tests xUnit tests for Core
 .github/workflows/deploy.yml    Test, publish and deploy to GitHub Pages
@@ -35,7 +35,9 @@ dotnet test
 dotnet run --project src/HandwrittenEvaluator.Web
 ```
 
-Open the printed URL, paste your Anthropic API key under **Claude settings**, and click **Load sample question**.
+Open the printed URL, paste a [Gemini API key](https://aistudio.google.com/apikey) under **Gemini settings**, and click **Load sample question**.
+
+For a quick demo, click **Load sample question**, then **Load demo transcript**, and choose **Grade transcript**. Gemini grading requires an API key; the local scorer works without one.
 
 ## Deploy to GitHub Pages
 
@@ -53,18 +55,18 @@ The workflow rewrites `<base href>` to `/<repo>/` (or `/` for a `<you>.github.io
 
 ## Using your API key safely
 
-GitHub Pages is static, so the app calls `api.anthropic.com` **straight from the browser** with the key each user pastes in (using Anthropic's `anthropic-dangerous-direct-browser-access` header). Never commit a key to the repo.
+GitHub Pages is static, so the app calls Google's Gemini API **straight from the browser** with the key each user enters. Never commit a key to the repo.
 
 - The key lives in memory only, unless the user ticks **Remember** (then it is saved in that browser's `localStorage`).
 - Use a key with a low spend limit.
-- For a real deployment with many teachers, add a small proxy (Azure Functions, Cloudflare Worker, etc.) that holds the key and enforces auth and quotas, then point `ClaudeSettings.Endpoint` at it.
-- Model names are editable in the UI. Default: `claude-sonnet-5-5`.
+- For a real deployment with many teachers, add a small proxy (Azure Functions, Cloudflare Worker, etc.) that holds the key and enforces auth and quotas.
+- Model names are editable in the UI. Default: `gemini-2.5-flash`.
 
 ## How the evaluation works
 
-1. Page photos are resized in-browser (max 1800 px, JPEG) and sent as image blocks.
+1. Page photos are resized in-browser (max 1800 px, JPEG) and sent as image parts.
 2. A system prompt makes the model transcribe first, then grade against the rubric in 0.5 steps, and reply with strict JSON.
-3. `ClaudeResponseParser` validates the reply: extracts the JSON, clamps marks to `[0, max]`, rounds to 0.5, normalises statuses and sets `NeedsReview` when confidence is below 0.7, text is illegible or an integrity flag was raised.
+3. `EvaluationResponseParser` validates the reply: extracts the JSON, clamps marks to `[0, max]`, rounds to 0.5, normalises statuses and sets `NeedsReview` when confidence is below 0.7, text is illegible or an integrity flag was raised.
 4. The teacher can edit the transcript and re-grade (text-only call or offline scorer) and override the final mark.
 
 ## Limitations and ideas

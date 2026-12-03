@@ -2,7 +2,7 @@
 @using HandwrittenEvaluator.Core.Models
 @using HandwrittenEvaluator.Core.Services
 @inject AppState State
-@inject ClaudeEvaluator Claude
+@inject GeminiEvaluator Gemini
 
 <PageTitle>Handwritten Answer Evaluator</PageTitle>
 
@@ -80,9 +80,10 @@
     <textarea rows="7" @bind="transcript" @bind:event="oninput"
               placeholder="The AI transcription appears here. You can correct any misread words and re-grade, or paste typed answers directly."></textarea>
     <div class="row">
+        <button class="btn ghost" type="button" @onclick="LoadDemoTranscript">Load demo transcript</button>
         <label>Grade with
             <select @bind="engine">
-                <option value="claude">Claude AI (needs API key)</option>
+                <option value="gemini">Gemini AI (needs API key)</option>
                 <option value="local">Local keyword scorer (offline)</option>
             </select>
         </label>
@@ -111,13 +112,22 @@
     private readonly List<ImageData> images = new();
     private string studentName = "";
     private string transcript = "";
-    private string engine = "claude";
+    private string engine = "gemini";
     private bool busy;
     private string status = "";
     private string? error;
     private EvaluationResult? current;
 
     private void LoadSample() => State.Question = SampleData.Photosynthesis();
+
+    private void LoadDemoTranscript()
+    {
+        transcript = "Plants use sunlight to make food. They take in carbon dioxide from the air and water from the soil. " +
+                     "Chlorophyll in the leaves captures the light. The plant produces glucose and releases oxygen.";
+        studentName = "Demo Student";
+        current = null;
+        error = null;
+    }
 
     private void Remove(ImageData img) => images.Remove(img);
 
@@ -158,7 +168,7 @@
         }
         if (needKey && string.IsNullOrWhiteSpace(State.Settings.ApiKey))
         {
-            error = "Enter your Anthropic API key in Claude settings above.";
+            error = "Enter your Gemini API key in Gemini settings above.";
             return false;
         }
         return true;
@@ -167,16 +177,16 @@
     private Task EvaluateImages() =>
         !Validate(needKey: true)
             ? Task.CompletedTask
-            : Run(() => Claude.EvaluateAsync(State.Settings, Q, images), "Reading handwriting and grading…");
+            : Run(() => Gemini.EvaluateAsync(State.Settings, Q, images), "Reading handwriting and grading…");
 
     private Task GradeTranscript()
     {
-        var useClaude = engine == "claude";
-        if (!Validate(needKey: useClaude)) return Task.CompletedTask;
+        var useGemini = engine == "gemini";
+        if (!Validate(needKey: useGemini)) return Task.CompletedTask;
         var text = transcript;
         return Run(
-            () => useClaude
-                ? Claude.EvaluateAsync(State.Settings, Q, Array.Empty<ImageData>(), text)
+            () => useGemini
+                ? Gemini.EvaluateAsync(State.Settings, Q, Array.Empty<ImageData>(), text)
                 : Task.FromResult(LocalScorer.Evaluate(Q, text)),
             "Grading transcript…");
     }

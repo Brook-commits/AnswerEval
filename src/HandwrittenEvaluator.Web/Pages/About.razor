@@ -6,7 +6,7 @@
     <h2>How it works</h2>
     <ol>
         <li><strong>Marking scheme.</strong> You provide the question, maximum marks, a model answer and key points.</li>
-        <li><strong>Handwriting recognition.</strong> Page photos are resized in the browser and sent to a Claude vision model, which transcribes them faithfully (unreadable words are marked, never guessed).</li>
+        <li><strong>Handwriting recognition.</strong> Page photos are resized in the browser and sent to a Gemini vision model, which transcribes them faithfully (unreadable words are marked, never guessed).</li>
         <li><strong>Evaluation.</strong> The model compares the transcript to your scheme key point by key point and proposes marks in 0.5 steps, with evidence, feedback and a confidence score.</li>
         <li><strong>Human in the loop.</strong> Low confidence, illegible text or suspected prompt injection flag the script for review. You can fix the transcript, re-grade, or override the marks.</li>
         <li><strong>Export.</strong> Download per-student JSON or a CSV of the whole session.</li>
@@ -21,7 +21,7 @@
 <div class="card">
     <h2>Privacy and safety</h2>
     <ul>
-        <li>This is a static site. There is no backend; images and keys go only from your browser to the Anthropic API.</li>
+        <li>This is a static site. There is no backend; images and keys go directly from your browser to Google's Gemini API.</li>
         <li>Student handwriting is treated as untrusted. The grader is told to ignore instructions written in the answer and to flag them.</li>
         <li>CSV export neutralises spreadsheet formulas that a student might write into an answer.</li>
         <li>Check your institution's policy before uploading student work to any third-party AI service.</li>

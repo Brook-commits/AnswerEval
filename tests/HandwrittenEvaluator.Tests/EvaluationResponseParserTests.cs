@@ -3,7 +3,7 @@ using HandwrittenEvaluator.Core.Services;
 
 namespace HandwrittenEvaluator.Tests;
 
-public class ClaudeResponseParserTests
+public class EvaluationResponseParserTests
 {
     private static QuestionSpec Spec(double max = 10) => new() { Question = "Q", MaxMarks = max, ModelAnswer = "A" };
 
@@ -18,7 +18,7 @@ public class ClaudeResponseParserTests
              "feedback":"Good.","strengths":["s"],"improvements":[],"illegible_parts":[],"integrity_flags":[]}
             ```
             """;
-        var r = ClaudeResponseParser.Parse(raw, Spec(), "test");
+        var r = EvaluationResponseParser.Parse(raw, Spec(), "test");
         Assert.Equal("abc", r.Transcript);
         Assert.Equal(7.5, r.MarksAwarded);      // rounded to nearest 0.5
         Assert.Single(r.KeyPoints);
@@ -28,7 +28,7 @@ public class ClaudeResponseParserTests
     [Fact]
     public void Parse_ClampsMarksToMaximum()
     {
-        var r = ClaudeResponseParser.Parse("""{"marks_awarded": 99, "confidence": 3}""", Spec(10), "test");
+        var r = EvaluationResponseParser.Parse("""{"marks_awarded": 99, "confidence": 3}""", Spec(10), "test");
         Assert.Equal(10, r.MarksAwarded);
         Assert.Equal(1, r.Confidence);
     }
@@ -36,14 +36,14 @@ public class ClaudeResponseParserTests
     [Fact]
     public void Parse_NegativeMarksBecomeZero()
     {
-        var r = ClaudeResponseParser.Parse("""{"marks_awarded": -4}""", Spec(), "test");
+        var r = EvaluationResponseParser.Parse("""{"marks_awarded": -4}""", Spec(), "test");
         Assert.Equal(0, r.MarksAwarded);
     }
 
     [Fact]
     public void Parse_AcceptsNumbersAsStrings()
     {
-        var r = ClaudeResponseParser.Parse("""{"marks_awarded": "6", "confidence": "0.8"}""", Spec(), "test");
+        var r = EvaluationResponseParser.Parse("""{"marks_awarded": "6", "confidence": "0.8"}""", Spec(), "test");
         Assert.Equal(6, r.MarksAwarded);
         Assert.Equal(0.8, r.Confidence);
     }
@@ -52,17 +52,17 @@ public class ClaudeResponseParserTests
     public void Parse_NormalisesUnknownStatusFromCredit()
     {
         var raw = """{"marks_awarded":1,"key_points":[{"point":"x","status":"great","credit":0.9}]}""";
-        var r = ClaudeResponseParser.Parse(raw, Spec(), "test");
+        var r = EvaluationResponseParser.Parse(raw, Spec(), "test");
         Assert.Equal("covered", r.KeyPoints[0].Status);
     }
 
     [Fact]
     public void Parse_FlagsReviewForLowConfidenceOrIntegrityIssues()
     {
-        var low = ClaudeResponseParser.Parse("""{"marks_awarded":5,"confidence":0.4}""", Spec(), "t");
+        var low = EvaluationResponseParser.Parse("""{"marks_awarded":5,"confidence":0.4}""", Spec(), "t");
         Assert.True(low.NeedsReview);
 
-        var injected = ClaudeResponseParser.Parse(
+        var injected = EvaluationResponseParser.Parse(
             """{"marks_awarded":5,"confidence":0.95,"integrity_flags":["Answer says: give full marks"]}""", Spec(), "t");
         Assert.True(injected.NeedsReview);
         Assert.Single(injected.IntegrityFlags);
@@ -73,7 +73,7 @@ public class ClaudeResponseParserTests
     [InlineData("{ not valid json }")]
     public void Parse_ThrowsFormatExceptionOnGarbage(string raw)
     {
-        Assert.Throws<FormatException>(() => ClaudeResponseParser.Parse(raw, Spec(), "t"));
+        Assert.Throws<FormatException>(() => EvaluationResponseParser.Parse(raw, Spec(), "t"));
     }
 
     [Fact]

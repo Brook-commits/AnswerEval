@@ -5,7 +5,7 @@ using HandwrittenEvaluator.Core.Models;
 namespace HandwrittenEvaluator.Core.Services;
 
 /// <summary>Turns the model's JSON reply into a validated <see cref="EvaluationResult"/>.</summary>
-public static class ClaudeResponseParser
+public static class EvaluationResponseParser
 {
     private static readonly JsonSerializerOptions Options = new()
     {

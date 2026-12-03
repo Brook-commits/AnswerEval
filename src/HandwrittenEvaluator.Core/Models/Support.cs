@@ -8,11 +8,10 @@ public sealed class ImageData
     public string DataUrl => $"data:{MediaType};base64,{Base64}";
 }
 
-public sealed class ClaudeSettings
+public sealed class GeminiSettings
 {
     public string ApiKey { get; set; } = "";
-    public string Model { get; set; } = "claude-sonnet-5-5";
-    public string Endpoint { get; set; } = "https://api.anthropic.com/v1/messages";
+    public string Model { get; set; } = "gemini-2.5-flash";
     public bool Remember { get; set; }
 }
 
