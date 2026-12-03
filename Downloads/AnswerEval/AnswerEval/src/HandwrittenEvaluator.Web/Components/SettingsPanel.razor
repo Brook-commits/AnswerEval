@@ -1,0 +1,74 @@
+@inject AppState State
+@inject IJSRuntime JS
+
+<details class="card" open>
+    <summary>⚙️ Claude settings <small>(needed for handwriting recognition)</small></summary>
+
+    <div class="row">
+        <label class="grow">Anthropic API key
+            <input type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."
+                   @bind="State.Settings.ApiKey" @bind:event="oninput" @bind:after="Persist" />
+        </label>
+        <label>Model
+            <input list="models" @bind="State.Settings.Model" @bind:after="Persist" />
+            <datalist id="models">
+                <option value="claude-sonnet-5-5"></option>
+                <option value="claude-opus-5-5"></option>
+                <option value="claude-haiku-5-5"></option>
+            </datalist>
+        </label>
+    </div>
+
+    <label class="check">
+        <input type="checkbox" @bind="State.Settings.Remember" @bind:after="Persist" />
+        Remember on this device (stores the key in this browser's localStorage)
+    </label>
+
+    <p class="hint">
+        🔒 Your key is sent only to <code>api.anthropic.com</code> from your browser; there is no server.
+        Use a key with a spend limit, and avoid "remember" on shared computers.
+        Without a key you can still grade typed transcripts using the offline scorer.
+    </p>
+</details>
+
+@code {
+    private const string KeyName = "answereval.apiKey";
+    private const string ModelName = "answereval.model";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || State.SettingsLoaded) return;
+        State.SettingsLoaded = true;
+        try
+        {
+            var key = await JS.InvokeAsync<string?>("appInterop.storageGet", KeyName);
+            var model = await JS.InvokeAsync<string?>("appInterop.storageGet", ModelName);
+            if (!string.IsNullOrEmpty(model)) State.Settings.Model = model;
+            if (!string.IsNullOrEmpty(key))
+            {
+                State.Settings.ApiKey = key;
+                State.Settings.Remember = true;
+            }
+            StateHasChanged();
+        }
+        catch (JSException) { /* storage unavailable (private mode) */ }
+    }
+
+    private async Task Persist()
+    {
+        try
+        {
+            if (State.Settings.Remember)
+            {
+                await JS.InvokeVoidAsync("appInterop.storageSet", KeyName, State.Settings.ApiKey);
+                await JS.InvokeVoidAsync("appInterop.storageSet", ModelName, State.Settings.Model);
+            }
+            else
+            {
+                await JS.InvokeVoidAsync("appInterop.storageRemove", KeyName);
+                await JS.InvokeVoidAsync("appInterop.storageRemove", ModelName);
+            }
+        }
+        catch (JSException) { }
+    }
+}

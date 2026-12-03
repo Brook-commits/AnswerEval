@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <RootNamespace>HandwrittenEvaluator.Web</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Only trim framework assemblies; keeps System.Text.Json reflection over our own types safe. -->
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HandwrittenEvaluator.Core\HandwrittenEvaluator.Core.csproj" />
+  </ItemGroup>
+</Project>

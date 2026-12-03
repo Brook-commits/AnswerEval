@@ -1,0 +1,30 @@
+@page "/about"
+<PageTitle>About · Answer Evaluator</PageTitle>
+<h1>About this project</h1>
+
+<div class="card">
+    <h2>How it works</h2>
+    <ol>
+        <li><strong>Marking scheme.</strong> You provide the question, maximum marks, a model answer and key points.</li>
+        <li><strong>Handwriting recognition.</strong> Page photos are resized in the browser and sent to a Claude vision model, which transcribes them faithfully (unreadable words are marked, never guessed).</li>
+        <li><strong>Evaluation.</strong> The model compares the transcript to your scheme key point by key point and proposes marks in 0.5 steps, with evidence, feedback and a confidence score.</li>
+        <li><strong>Human in the loop.</strong> Low confidence, illegible text or suspected prompt injection flag the script for review. You can fix the transcript, re-grade, or override the marks.</li>
+        <li><strong>Export.</strong> Download per-student JSON or a CSV of the whole session.</li>
+    </ol>
+</div>
+
+<div class="card">
+    <h2>Offline scorer</h2>
+    <p>For typed answers there is a transparent C# scorer: stemmed key-term coverage per key point plus TF cosine similarity with the model answer. It needs no network or key, but cannot judge reasoning, so treat its marks as a rough first pass.</p>
+</div>
+
+<div class="card">
+    <h2>Privacy and safety</h2>
+    <ul>
+        <li>This is a static site. There is no backend; images and keys go only from your browser to the Anthropic API.</li>
+        <li>Student handwriting is treated as untrusted. The grader is told to ignore instructions written in the answer and to flag them.</li>
+        <li>CSV export neutralises spreadsheet formulas that a student might write into an answer.</li>
+        <li>Check your institution's policy before uploading student work to any third-party AI service.</li>
+        <li>For production use, put a small proxy in front of the API instead of asking each teacher to paste a key.</li>
+    </ul>
+</div>

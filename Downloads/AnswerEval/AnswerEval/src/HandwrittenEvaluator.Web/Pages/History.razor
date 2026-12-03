@@ -1,0 +1,50 @@
+@page "/history"
+@using HandwrittenEvaluator.Core.Services
+@inject AppState State
+@inject IJSRuntime JS
+
+<PageTitle>History · Answer Evaluator</PageTitle>
+<h1>Evaluation history</h1>
+<p class="lead">Results from this browser session. Nothing is stored on a server, so export before closing the tab.</p>
+
+@if (State.History.Count == 0)
+{
+    <div class="card"><p>No evaluations yet. <a href="">Evaluate an answer</a> to see it here.</p></div>
+}
+else
+{
+    <div class="row">
+        <button class="btn primary" @onclick="ExportCsv">Download CSV</button>
+        <button class="btn ghost" @onclick="State.Clear">Clear all</button>
+    </div>
+
+    <div class="card table-wrap">
+        <table>
+            <thead>
+                <tr><th>Student</th><th>Marks</th><th>%</th><th>Confidence</th><th>Review</th><th>Engine</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var r in State.History)
+            {
+                <tr>
+                    <td>@r.StudentName</td>
+                    <td><strong>@r.FinalMarks.ToString("0.#")</strong> / @r.MaxMarks.ToString("0.#")</td>
+                    <td>@r.Percentage.ToString("0.#")</td>
+                    <td>@((r.Confidence * 100).ToString("0"))%</td>
+                    <td>@(r.NeedsReview ? "⚠ yes" : "no")</td>
+                    <td class="muted">@r.Engine</td>
+                    <td><button class="link" @onclick="() => State.Remove(r)">delete</button></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private async Task ExportCsv()
+    {
+        var csv = CsvExporter.ToCsv(State.History.AsEnumerable().Reverse());
+        await JS.InvokeVoidAsync("appInterop.download", "evaluations.csv", "text/csv", "\uFEFF" + csv);
+    }
+}

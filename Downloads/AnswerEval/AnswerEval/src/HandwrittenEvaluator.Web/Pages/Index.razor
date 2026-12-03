@@ -1,0 +1,223 @@
+@page "/"
+@using HandwrittenEvaluator.Core.Models
+@using HandwrittenEvaluator.Core.Services
+@inject AppState State
+@inject ClaudeEvaluator Claude
+
+<PageTitle>Handwritten Answer Evaluator</PageTitle>
+
+<h1>Evaluate a handwritten answer</h1>
+<p class="lead">Upload a photo or scan of a student's answer. The AI reads the handwriting, compares it with your marking scheme and suggests marks with feedback.</p>
+
+<SettingsPanel />
+
+<section class="card">
+    <h2><span class="step">1</span> Question and marking scheme</h2>
+    <label>Question
+        <textarea rows="2" @bind="Q.Question" @bind:event="oninput"></textarea>
+    </label>
+    <div class="row">
+        <label>Maximum marks
+            <input type="number" min="0.5" step="0.5" @bind="Q.MaxMarks" />
+        </label>
+        <label>Strictness
+            <select @bind="Q.Strictness">
+                @foreach (var s in Enum.GetValues<Strictness>())
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+        </label>
+        <button class="btn ghost align-end" type="button" @onclick="LoadSample">Load sample question</button>
+    </div>
+    <label>Model answer
+        <textarea rows="4" @bind="Q.ModelAnswer" @bind:event="oninput"></textarea>
+    </label>
+    <label>Key points <small>(one per line; these are your rubric)</small>
+        <textarea rows="5" @bind="Q.KeyPointsText" @bind:event="oninput"></textarea>
+    </label>
+</section>
+
+<section class="card">
+    <h2><span class="step">2</span> Student's handwritten answer</h2>
+    <label>Student name or roll number <small>(optional)</small>
+        <input type="text" @bind="studentName" @bind:event="oninput" placeholder="e.g. A. Sharma / 21CS042" />
+    </label>
+
+    <div class="row">
+        <label class="file">📁 Upload photos / scans
+            <InputFile OnChange="OnFilesSelected" accept="image/*" multiple />
+        </label>
+        <label class="file">📷 Take a photo
+            <InputFile OnChange="OnFilesSelected" accept="image/*" capture="environment" />
+        </label>
+    </div>
+    <p class="hint">Tips: good light, page flat and filling the frame, one image per page in order. Images are resized in your browser before upload.</p>
+
+    @if (images.Count > 0)
+    {
+        <div class="thumbs">
+            @for (var i = 0; i < images.Count; i++)
+            {
+                var img = images[i];
+                <figure>
+                    <img src="@img.DataUrl" alt="Page @(i + 1)" />
+                    <figcaption>Page @(i + 1)
+                        <button class="link" type="button" @onclick="() => Remove(img)">remove</button>
+                    </figcaption>
+                </figure>
+            }
+        </div>
+    }
+
+    <button class="btn primary" type="button" disabled="@(busy || images.Count == 0)" @onclick="EvaluateImages">
+        ✨ Read handwriting and evaluate
+    </button>
+</section>
+
+<section class="card">
+    <h2><span class="step">3</span> Transcript <small>(review, fix, or type your own, then grade)</small></h2>
+    <textarea rows="7" @bind="transcript" @bind:event="oninput"
+              placeholder="The AI transcription appears here. You can correct any misread words and re-grade, or paste typed answers directly."></textarea>
+    <div class="row">
+        <label>Grade with
+            <select @bind="engine">
+                <option value="claude">Claude AI (needs API key)</option>
+                <option value="local">Local keyword scorer (offline)</option>
+            </select>
+        </label>
+        <button class="btn primary align-end" type="button" disabled="@(busy || string.IsNullOrWhiteSpace(transcript))" @onclick="GradeTranscript">
+            Grade transcript
+        </button>
+        <button class="btn ghost align-end" type="button" @onclick="NewStudent">Next student</button>
+    </div>
+</section>
+
+@if (busy)
+{
+    <div class="alert"><span class="spinner"></span> @status</div>
+}
+@if (error is not null)
+{
+    <div class="alert danger">⚠️ @error</div>
+}
+@if (current is not null)
+{
+    <ResultCard Result="current" />
+}
+
+@code {
+    private QuestionSpec Q => State.Question;
+    private readonly List<ImageData> images = new();
+    private string studentName = "";
+    private string transcript = "";
+    private string engine = "claude";
+    private bool busy;
+    private string status = "";
+    private string? error;
+    private EvaluationResult? current;
+
+    private void LoadSample() => State.Question = SampleData.Photosynthesis();
+
+    private void Remove(ImageData img) => images.Remove(img);
+
+    private async Task OnFilesSelected(InputFileChangeEventArgs e)
+    {
+        error = null;
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(10))
+            {
+                if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+                var resized = await file.RequestImageFileAsync("image/jpeg", 1800, 1800);
+                await using var stream = resized.OpenReadStream(10 * 1024 * 1024);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                images.Add(new ImageData
+                {
+                    Name = file.Name,
+                    MediaType = "image/jpeg",
+                    Base64 = Convert.ToBase64String(ms.ToArray())
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            error = "Could not read that image: " + ex.Message;
+        }
+    }
+
+    private bool Validate(bool needKey)
+    {
+        error = null;
+        if (Q.MaxMarks <= 0) { error = "Maximum marks must be greater than zero."; return false; }
+        if (string.IsNullOrWhiteSpace(Q.ModelAnswer) && Q.KeyPoints.Count == 0)
+        {
+            error = "Add a model answer or at least one key point so the answer can be marked.";
+            return false;
+        }
+        if (needKey && string.IsNullOrWhiteSpace(State.Settings.ApiKey))
+        {
+            error = "Enter your Anthropic API key in Claude settings above.";
+            return false;
+        }
+        return true;
+    }
+
+    private Task EvaluateImages() =>
+        !Validate(needKey: true)
+            ? Task.CompletedTask
+            : Run(() => Claude.EvaluateAsync(State.Settings, Q, images), "Reading handwriting and grading…");
+
+    private Task GradeTranscript()
+    {
+        var useClaude = engine == "claude";
+        if (!Validate(needKey: useClaude)) return Task.CompletedTask;
+        var text = transcript;
+        return Run(
+            () => useClaude
+                ? Claude.EvaluateAsync(State.Settings, Q, Array.Empty<ImageData>(), text)
+                : Task.FromResult(LocalScorer.Evaluate(Q, text)),
+            "Grading transcript…");
+    }
+
+    private async Task Run(Func<Task<EvaluationResult>> work, string message)
+    {
+        busy = true;
+        status = message;
+        error = null;
+        StateHasChanged();
+        try
+        {
+            var r = await work();
+            r.StudentName = string.IsNullOrWhiteSpace(studentName)
+                ? $"Student {State.History.Count + 1}"
+                : studentName.Trim();
+            transcript = r.Transcript;
+            current = r;
+            State.Add(r);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Network error. Check your connection and API key (browsers also block the request if the key or model name is invalid).";
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+            status = "";
+        }
+    }
+
+    private void NewStudent()
+    {
+        images.Clear();
+        transcript = "";
+        studentName = "";
+        current = null;
+        error = null;
+    }
+}

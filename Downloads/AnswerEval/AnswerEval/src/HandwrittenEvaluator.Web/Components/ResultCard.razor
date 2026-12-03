@@ -1,0 +1,102 @@
+@using System.Text.Json
+@using HandwrittenEvaluator.Core.Models
+@inject IJSRuntime JS
+
+<section class="card result">
+    <div class="result-head">
+        <div>
+            <h2>@Result.StudentName</h2>
+            <div class="muted">@Result.Engine · @Result.EvaluatedAt.ToString("g")</div>
+        </div>
+        <div class="score">
+            <div class="big">@Fmt(Result.FinalMarks)<span> / @Fmt(Result.MaxMarks)</span></div>
+            <div class="bar"><div style="@BarStyle"></div></div>
+            <div class="muted">@Result.Percentage.ToString("0.#")%</div>
+        </div>
+    </div>
+
+    <div class="badges">
+        <span class="badge">Confidence @((Result.Confidence * 100).ToString("0"))%</span>
+        @if (Result.NeedsReview) { <span class="badge warn">⚠ Needs teacher review</span> }
+        else { <span class="badge ok">✓ High confidence</span> }
+        @if (Result.TeacherMarks is not null) { <span class="badge">Teacher override applied (AI: @Fmt(Result.MarksAwarded))</span> }
+    </div>
+
+    @foreach (var flag in Result.IntegrityFlags)
+    {
+        <div class="alert danger">🚩 Integrity flag: @flag</div>
+    }
+    @foreach (var note in Result.Notes)
+    {
+        <div class="alert">ℹ️ @note</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Result.Feedback))
+    {
+        <h3>Feedback</h3>
+        <p>@Result.Feedback</p>
+    }
+
+    @if (Result.KeyPoints.Count > 0)
+    {
+        <h3>Marking scheme coverage</h3>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Key point</th><th>Status</th><th>Evidence</th></tr></thead>
+                <tbody>
+                @foreach (var k in Result.KeyPoints)
+                {
+                    <tr>
+                        <td>@k.Point</td>
+                        <td><span class="pill @k.Status">@k.Status</span></td>
+                        <td class="muted">@k.Evidence</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <div class="two-col">
+        @if (Result.Strengths.Count > 0)
+        {
+            <div><h3>Strengths</h3><ul>@foreach (var s in Result.Strengths) { <li>@s</li> }</ul></div>
+        }
+        @if (Result.Improvements.Count > 0)
+        {
+            <div><h3>To improve</h3><ul>@foreach (var s in Result.Improvements) { <li>@s</li> }</ul></div>
+        }
+    </div>
+
+    @if (Result.IllegibleParts.Count > 0)
+    {
+        <h3>Hard-to-read parts</h3>
+        <ul>@foreach (var s in Result.IllegibleParts) { <li>@s</li> }</ul>
+    }
+
+    <h3>Transcript</h3>
+    <pre class="transcript">@Result.Transcript</pre>
+
+    <div class="row override">
+        <label>Teacher override (marks)
+            <input type="number" step="0.5" min="0" max="@Result.MaxMarks" @bind="Result.TeacherMarks" />
+        </label>
+        <button class="btn ghost" @onclick="ExportJson">Download JSON</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public EvaluationResult Result { get; set; } = default!;
+
+    private static string Fmt(double d) => d.ToString("0.#");
+    private string BarStyle => "width:" + Math.Clamp(Result.Percentage, 0, 100).ToString("0") + "%";
+
+    private async Task ExportJson()
+    {
+        var json = JsonSerializer.Serialize(Result, new JsonSerializerOptions { WriteIndented = true });
+        await JS.InvokeVoidAsync("appInterop.download", $"{Safe(Result.StudentName)}-evaluation.json", "application/json", json);
+    }
+
+    private static string Safe(string s) =>
+        string.Concat(s.Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-') is { Length: > 0 } t ? t : "result";
+}
